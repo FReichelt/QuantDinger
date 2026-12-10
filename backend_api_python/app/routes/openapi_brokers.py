@@ -8,6 +8,7 @@ from flask import g, jsonify, request
 
 from app.openapi.blueprint import HumanBlueprint as Blueprint
 from app.services.openapi_brokers import TigerClient, TigerConfig, WebullClient, WebullConfig, ForthrightClient, ForthrightConfig
+from app.services.openapi_brokers import CapitalComClient, CapitalComConfig
 from app.services.openapi_brokers.forthright import gateway_url, gateway_environment
 from app.utils.auth import login_required, trading_required
 from app.utils.broker_session import BrokerSessionRegistry
@@ -20,7 +21,7 @@ from app.utils.trading_venue_visibility import is_trading_venue_enabled
 logger = get_logger(__name__)
 
 openapi_brokers_blp = Blueprint("openapi_brokers", __name__)
-_BROKERS = {"tiger", "webull", "forthright"}
+_BROKERS = {"tiger", "webull", "forthright", "capitalcom"}
 _sessions = {broker: BrokerSessionRegistry(broker) for broker in _BROKERS}
 _PUBLIC_ERROR_KEYS = {
     key: key
@@ -42,6 +43,10 @@ _PUBLIC_ERROR_KEYS = {
         "brokerAccounts.unsupportedOrderType",
         "brokerAccounts.webull.invalidEnvironment",
         "brokerAccounts.webull.usStocksOnly",
+        "brokerAccounts.capitalcom.invalidEnvironment",
+        "brokerAccounts.capitalcom.hedgingModeEnabled",
+        "brokerAccounts.capitalcom.belowMinDealSize",
+        "brokerAccounts.capitalcom.invalidSymbolMap",
     )
 }
 
@@ -59,6 +64,8 @@ def _public_error(exc: BaseException, fallback: str) -> str:
         return value
     if value in {"quickTrade.protection.unsupported", "quickTrade.protection.invalidParameters"}:
         return value
+    if value.startswith("brokerAccounts.capitalcom.authFailed"):
+        return "brokerAccounts.capitalcom.authFailed"
     return _PUBLIC_ERROR_KEYS.get(value, fallback)
 
 
@@ -146,6 +153,40 @@ def _request_config(broker: str, data: dict) -> dict:
             "gateway_environment": str(data.get("environment") or "sandbox").strip().lower(),
             "currency": str(data.get("currency") or "USD"),
         }
+    if broker == "capitalcom":
+        api_key = str(data.get("apiKey") or data.get("api_key") or "").strip()
+        identifier = str(data.get("identifier") or data.get("login") or data.get("email") or "").strip()
+        password = str(data.get("password") or data.get("apiPassword") or data.get("api_password") or "")
+        if not api_key or not identifier or not password:
+            raise ValueError("brokerAccounts.credentialsRequired")
+        environment = str(data.get("environment") or "demo").strip().lower()
+        if environment not in ("live", "demo"):
+            raise ValueError("brokerAccounts.capitalcom.invalidEnvironment")
+        symbol_map = data.get("symbolMap") if data.get("symbolMap") is not None else data.get("symbol_map")
+        if symbol_map in (None, ""):
+            symbol_map = {}
+        if isinstance(symbol_map, str):
+            try:
+                symbol_map = json.loads(symbol_map)
+            except ValueError as exc:
+                raise ValueError("brokerAccounts.capitalcom.invalidSymbolMap") from exc
+        if not isinstance(symbol_map, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip() for k, v in symbol_map.items()
+        ):
+            raise ValueError("brokerAccounts.capitalcom.invalidSymbolMap")
+        native = data.get("nativeCfdProtection", data.get("native_cfd_protection", False))
+        return {
+            "exchange_id": broker,
+            "api_key": api_key,
+            "identifier": identifier,
+            "password": password,
+            "environment": environment,
+            "account_id": str(data.get("accountId") or data.get("account_id") or "").strip(),
+            "symbol_map": symbol_map,
+            "native_cfd_protection": native if isinstance(native, bool) else str(native).strip().lower() in {"1", "true", "yes", "on"},
+            "market_category": "Forex",
+            "market_type": "spot",
+        }
     if broker == "tiger":
         tiger_id = str(data.get("tigerId") or data.get("tiger_id") or "").strip()
         account_id = str(data.get("accountId") or data.get("account_id") or "").strip()
@@ -187,6 +228,16 @@ def _request_config(broker: str, data: dict) -> dict:
 
 
 def _client(broker: str, config: dict):
+    if broker == "capitalcom":
+        symbol_map = config.get("symbol_map") or {}
+        return CapitalComClient(CapitalComConfig(
+            api_key=str(config.get("api_key") or ""),
+            identifier=str(config.get("identifier") or ""),
+            password=str(config.get("password") or ""),
+            environment=str(config.get("environment") or "demo"),
+            account_id=str(config.get("account_id") or ""),
+            symbol_map=symbol_map if isinstance(symbol_map, dict) else {},
+        ))
     if broker == "forthright":
         return ForthrightClient(ForthrightConfig(**{
             key: config[key] for key in ForthrightConfig.__dataclass_fields__ if key in config
@@ -209,7 +260,7 @@ def _client(broker: str, config: dict):
 
 
 def _save(user_id: int, broker: str, config: dict, name: str, *, connection=None) -> int:
-    public_key = str(config.get("app_id") or config.get("app_key") or config.get("tiger_id") or "")
+    public_key = str(config.get("app_id") or config.get("app_key") or config.get("tiger_id") or config.get("api_key") or "")
     account_id = str(config.get("account_id") or "")
     key = f"{public_key}:{account_id}"
     environment = str(config.get("environment") or "live")
@@ -227,7 +278,7 @@ def _save(user_id: int, broker: str, config: dict, name: str, *, connection=None
         for row in cur.fetchall() or []:
             try:
                 existing = json.loads(decrypt_credential_blob(row.get("encrypted_config")) or "{}")
-                existing_public_key = str(existing.get("app_id") or existing.get("app_key") or existing.get("tiger_id") or "")
+                existing_public_key = str(existing.get("app_id") or existing.get("app_key") or existing.get("tiger_id") or existing.get("api_key") or "")
                 existing_key = f"{existing_public_key}:{str(existing.get('account_id') or '')}"
                 same_gateway = (gateway_url(existing) == gateway_url(config)) if broker == "forthright" else str(existing.get("environment") or "live") == environment
                 if (existing_key == key and same_gateway
@@ -240,6 +291,8 @@ def _save(user_id: int, broker: str, config: dict, name: str, *, connection=None
         if broker == "forthright":
             key_hint = f"{_hint(public_key)} · {config.get('account_type')} · {account_id}"
         display_name = str(name or "").strip()[:100] or f"{broker.title()} {environment.title()}"
+        if broker == "capitalcom" and not str(name or "").strip():
+            display_name = f"Capital.com {environment.title()} {account_id}".strip()
         if broker == "forthright" and not str(name or "").strip():
             display_name = f"Forthright {account_id}"
         if target_id:
@@ -607,7 +660,9 @@ def place_order(broker: str):
             or order_number(data.get("size"), allow_zero=True)
         )
         from app.services.quick_trade.protection_policy import validate_manual_protection
-        protection = validate_manual_protection(data, exchange_id=broker, market_type=str(data.get("marketType") or "USStock"))
+        default_market = "Forex" if broker == "capitalcom" else "USStock"
+        market_type = str(data.get("marketType") or default_market)
+        protection = validate_manual_protection(data, exchange_id=broker, market_type=market_type)
         price = order_number(data.get("price"), allow_zero=True) or order_number(data.get("limitPrice"), allow_zero=True)
         price = order_number(price, allow_zero=order_type != "limit")
         extra = dict(protection) if any(protection.values()) else {}
@@ -623,10 +678,10 @@ def place_order(broker: str):
             if price <= 0:
                 raise ValueError("brokerAccounts.invalidLimitPrice")
             result = client.place_limit_order(symbol=symbol, side=side, quantity=quantity, price=price,
-                                                market_type=str(data.get("marketType") or "USStock"), **extra)
+                                                market_type=market_type, **extra)
         elif order_type == "market":
             result = client.place_market_order(symbol=symbol, side=side, quantity=quantity,
-                                                 market_type=str(data.get("marketType") or "USStock"), **extra)
+                                                 market_type=market_type, **extra)
         else:
             raise ValueError("brokerAccounts.unsupportedOrderType")
         return jsonify({"success": result.success, "message": result.message, "data": {
@@ -690,6 +745,46 @@ def close_forthright_position():
     except Exception as exc:
         return jsonify({"success": False, "error": _public_error(exc, "brokerAccounts.orderFailed"),
                         "broker_details": getattr(exc, "broker_details", None)}), 400 if isinstance(exc, ValueError) else 502
+
+
+@openapi_brokers_blp.route("/capitalcom/markets", methods=["GET"])
+@login_required
+def capitalcom_markets():
+    """Search Capital.com epics, e.g. to fill a credential symbol map."""
+    try:
+        client, error = _connected_client(_broker_id("capitalcom"))
+        if error:
+            return error
+        term = str(request.args.get("search") or request.args.get("q") or "").strip()
+        if not term:
+            raise ValueError("brokerAccounts.invalidOrder")
+        return jsonify({"success": True, "data": client.search_markets(term)[:50]})
+    except Exception as exc:
+        return jsonify({"success": False, "error": _public_error(exc, "brokerAccounts.accountLoadFailed")}), 400
+
+
+@openapi_brokers_blp.route("/capitalcom/close-position", methods=["POST"])
+@login_required
+@trading_required
+def close_capitalcom_position():
+    """Manually flatten every open deal of one instrument."""
+    try:
+        client, error = _connected_client(_broker_id("capitalcom"))
+        if error:
+            return error
+        data = request.get_json(silent=True) or {}
+        symbol = str(data.get("symbol") or "").strip()
+        if not symbol:
+            raise ValueError("brokerAccounts.invalidOrder")
+        results = client.close_positions(symbol)
+        return jsonify({"success": all(item.success for item in results), "data": [
+            {"orderId": item.order_id, "status": item.status, "filled": item.filled,
+             "avgPrice": item.avg_price, "message": item.message}
+            for item in results
+        ]})
+    except Exception as exc:
+        return jsonify({"success": False, "error": _public_error(exc, "brokerAccounts.orderFailed")}), \
+            400 if isinstance(exc, ValueError) else 502
 
 
 @openapi_brokers_blp.after_request

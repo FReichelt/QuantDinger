@@ -499,7 +499,9 @@ class StrategyV2DeploymentService:
             raise StrategyV2ContractError("strategyV2.stockCredentialRequired")
         if market == "HKStock" and exchange_id not in {"tiger", "forthright"}:
             raise StrategyV2ContractError("strategyV2.stockCredentialRequired")
-        if market not in {"Crypto", "USStock", "HKStock"}:
+        if market == "Forex" and exchange_id not in {"capitalcom"}:
+            raise StrategyV2ContractError("strategyV2.forexCredentialRequired")
+        if market not in {"Crypto", "USStock", "HKStock", "Forex"}:
             raise StrategyV2ContractError("strategyV2.liveMarketUnsupported")
         if not is_trading_venue_enabled(exchange_id):
             raise StrategyV2ContractError("strategyV2.tradingVenueDisabled")

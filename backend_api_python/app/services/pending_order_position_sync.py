@@ -1040,7 +1040,7 @@ class PendingOrderPositionSyncMixin:
                                     exch_entry_price.setdefault(sym, {"long": 0.0, "short": 0.0})[side_str] = avg
                         # Continue to reconciliation logic below
 
-                    elif exchange_id in {"tiger", "webull", "forthright"}:
+                    elif exchange_id in {"tiger", "webull", "forthright", "capitalcom"}:
                         from app.services.live_trading.broker_snapshot import broker_position_maps
 
                         if getattr(client, "is_futures", False):

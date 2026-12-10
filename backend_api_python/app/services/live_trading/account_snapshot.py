@@ -769,7 +769,7 @@ def fetch_account_snapshot(*, user_id: int, credential_id: int) -> Dict[str, Any
         swap_all.extend(sp)
         spot_all.extend(st)
         orders_all.extend(od)
-    elif exchange_id in {"tiger", "webull", "forthright", "ibkr"}:
+    elif exchange_id in {"tiger", "webull", "forthright", "ibkr", "capitalcom"}:
         sp, st, od = _fetch_equity_broker_snapshot(exchange_config, errors, user_id=int(user_id))
         swap_all.extend(sp)
         spot_all.extend(st)

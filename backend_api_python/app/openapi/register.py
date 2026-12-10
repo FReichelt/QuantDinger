@@ -39,6 +39,7 @@ _PREFIX_TAGS: list[tuple[str, str]] = [
     ("/api/tiger", "Tiger Brokers"),
     ("/api/webull", "Webull"),
     ("/api/forthright", "Forthright"),
+    ("/api/capitalcom", "Capital.com"),
     ("/api/global-market", "GlobalMarket"),
     ("/api/community", "Community"),
     ("/api/fast-analysis", "FastAnalysis"),

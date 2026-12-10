@@ -154,6 +154,7 @@ def validate_exchange_environment(exchange_id: str, environment: str, market_sco
         "tiger": {"live", "demo"},
         "webull": {"live", "testnet"},
         "forthright": {"live", "testnet"},
+        "capitalcom": {"live", "demo"},
     }
     if env not in allowed.get(ex, {"live"}):
         if ex == "htx" and env != "live":
@@ -377,6 +378,10 @@ def create_client(exchange_config: Dict[str, Any], *, market_type: str = "swap",
     if exchange_id == "webull":
         return create_webull_client({**exchange_config, "environment": "sandbox" if is_demo else "live"})
 
+    # Capital.com: REST CFD broker (Forex + metals), netted long/short.
+    if exchange_id == "capitalcom":
+        return create_capitalcom_client({**exchange_config, "environment": "demo" if is_demo else "live"})
+
     raise LiveTradingError(f"Unsupported exchange_id: {exchange_id}")
 
 
@@ -526,6 +531,29 @@ def create_tiger_client(exchange_config: Dict[str, Any]):
         private_key=private_key,
         license=str(_get(exchange_config, "license") or ""),
         environment=environment,
+    ))
+    if not client.connect():
+        raise LiveTradingError("brokerAccounts.connectFailed")
+    return client
+
+
+def create_capitalcom_client(exchange_config: Dict[str, Any]):
+    from app.services.openapi_brokers import CapitalComClient, CapitalComConfig
+
+    api_key = _get(exchange_config, "api_key", "apiKey")
+    identifier = _get(exchange_config, "identifier", "login", "email")
+    password = str(exchange_config.get("password") or exchange_config.get("api_password") or "")
+    if not api_key or not identifier or not password:
+        raise LiveTradingError("brokerAccounts.credentialsRequired")
+    symbol_map = exchange_config.get("symbol_map") or {}
+    client = CapitalComClient(CapitalComConfig(
+        api_key=api_key,
+        identifier=identifier,
+        password=password,
+        environment=str(exchange_config.get("environment") or "demo"),
+        account_id=str(_get(exchange_config, "account_id", "accountId") or ""),
+        symbol_map=symbol_map if isinstance(symbol_map, dict) else {},
+        allow_hedging_mode=bool(exchange_config.get("allow_hedging_mode") or False),
     ))
     if not client.connect():
         raise LiveTradingError("brokerAccounts.connectFailed")

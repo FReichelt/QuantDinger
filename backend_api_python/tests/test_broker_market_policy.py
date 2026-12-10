@@ -80,7 +80,7 @@ class TestHelpers:
     def test_allowed_bot_types_per_market(self):
         # Crypto: every bot type is supported.
         assert allowed_bot_types("Crypto") == {"grid", "martingale", "dca", "trend"}
-        assert allowed_bot_types("Forex") == set()
+        assert allowed_bot_types("Forex") == {"dca", "trend"}
         # USStock: no grid (overnight gaps), no martingale.
         assert allowed_bot_types("USStock") == {"dca", "trend"}
         assert allowed_bot_types("HKStock") == {"dca", "trend"}
@@ -93,7 +93,7 @@ class TestHelpers:
         assert "webull" in usstock_brokers
         assert "binance" not in usstock_brokers
         assert list_supported_brokers_for_market("HKStock") == {"tiger", "forthright"}
-        assert list_supported_brokers_for_market("Forex") == set()
+        assert list_supported_brokers_for_market("Forex") == {"capitalcom"}
 
 
 # ---------------------------------------------------------------------------
@@ -207,7 +207,7 @@ class TestValidateIllegalCombos:
             )
 
     def test_binance_cannot_trade_forex(self):
-        with pytest.raises(ValueError, match="not supported for live trading"):
+        with pytest.raises(ValueError, match="BINANCE cannot trade market_category='Forex'"):
             validate_strategy_config(
                 exchange_id="binance",
                 market_category="Forex",
@@ -302,13 +302,37 @@ class TestBotTypeRules:
                 bot_type="grid",
             )
 
-    def test_forex_live_trading_rejected(self):
-        with pytest.raises(ValueError, match="not supported for live trading"):
+    def test_forex_live_trading_requires_capitalcom(self):
+        with pytest.raises(ValueError, match="For Forex use one of: \\['capitalcom'\\]"):
             validate_strategy_config(
                 exchange_id="binance",
                 market_category="Forex",
                 market_type="spot",
                 trade_direction="long",
+            )
+
+    def test_capitalcom_forex_allows_both_directions(self):
+        for direction in ("long", "short", "both"):
+            validate_strategy_config(
+                exchange_id="capitalcom",
+                market_category="Forex",
+                market_type="spot",
+                trade_direction=direction,
+                bot_type="trend",
+            )
+
+    def test_capitalcom_rejects_non_forex_markets(self):
+        with pytest.raises(ValueError, match="CAPITALCOM cannot trade"):
+            validate_strategy_config(
+                exchange_id="capitalcom",
+                market_category="USStock",
+                market_type="spot",
+            )
+        with pytest.raises(ValueError, match="does not support market_type='swap'"):
+            validate_strategy_config(
+                exchange_id="capitalcom",
+                market_category="Forex",
+                market_type="swap",
             )
 
     def test_unknown_bot_type_silently_allowed(self):
@@ -362,7 +386,7 @@ class TestToDictSnapshot:
         assert sorted(bot_markets["martingale"]) == ["Crypto"]
 
     def test_live_market_categories_serialized(self):
-        assert sorted(to_dict()["live_market_categories"]) == ["Crypto", "HKStock", "USStock"]
+        assert sorted(to_dict()["live_market_categories"]) == ["Crypto", "Forex", "HKStock", "USStock"]
 
     def test_matrix_internal_consistency(self):
         # Every long-only broker must be present in BROKER_MARKETS.

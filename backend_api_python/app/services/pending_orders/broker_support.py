@@ -101,6 +101,45 @@ def native_stock_protection_allowed(
     )
 
 
+def native_cfd_protection_allowed(
+    payload: Dict[str, Any],
+    exchange_config: Dict[str, Any],
+    stop_price: float,
+    take_price: float,
+) -> bool:
+    """Attach venue stop/profit levels to CFD deals only when explicitly enabled.
+
+    A broker-side stop can close the position without a QuantDinger signal, so
+    it stays opt-in (``native_cfd_protection``) exactly like stock brackets.
+    """
+    enabled = payload.get("native_cfd_protection")
+    if enabled is None:
+        enabled = exchange_config.get("native_cfd_protection")
+    enabled = (
+        enabled
+        if isinstance(enabled, bool)
+        else str(enabled or "").strip().lower() in {"1", "true", "yes", "on"}
+    )
+    return bool(enabled and (float(stop_price or 0.0) > 0 or float(take_price or 0.0) > 0))
+
+
+def broker_protection_kwargs(
+    broker: str,
+    payload: Dict[str, Any],
+    exchange_config: Dict[str, Any],
+    *,
+    ref_price: float,
+    stop_price: float,
+    take_price: float,
+) -> Dict[str, Any]:
+    """Venue-specific submit kwargs for the shared broker execution path."""
+    if broker == "forthright":
+        return {"reference_price": ref_price}
+    if broker == "capitalcom" and native_cfd_protection_allowed(payload, exchange_config, stop_price, take_price):
+        return {"stop_loss_price": stop_price, "take_profit_price": take_price}
+    return {}
+
+
 def redact_exchange_json(value: str) -> str:
     from app.services.live_trading.partner_attribution import redact_partner_attribution
 

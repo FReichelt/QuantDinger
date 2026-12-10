@@ -107,7 +107,7 @@ def list_credentials():
         for row in rows:
             item = dict(row or {})
             exchange_id = str(item.get('exchange_id') or '').strip().lower()
-            if exchange_id not in {*CRYPTO_EXCHANGES, 'ibkr', 'alpaca', 'tiger', 'webull', 'forthright'}:
+            if exchange_id not in {*CRYPTO_EXCHANGES, 'ibkr', 'alpaca', 'tiger', 'webull', 'forthright', 'capitalcom'}:
                 continue
             if not is_trading_venue_enabled(exchange_id):
                 continue

@@ -39,6 +39,8 @@ def _build_broker_markets() -> Dict[str, Dict[str, Set[str]]]:
         "tiger": {"USStock": {"spot"}, "HKStock": {"spot"}},
         "webull": {"USStock": {"spot"}},
         "forthright": {"USStock": {"spot"}, "HKStock": {"spot"}},
+        # FX and metal CFDs via Capital.com (netted account, long and short).
+        "capitalcom": {"Forex": {"spot"}},
     }
     for ex, capability in CRYPTO_VENUE_CAPABILITIES.items():
         matrix[ex] = {"Crypto": set(capability.market_types)}
@@ -68,15 +70,15 @@ LONG_ONLY_BROKERS: Set[str] = {"ibkr", "alpaca", "tiger", "webull"}
 BOT_TYPE_MARKETS: Dict[str, Set[str]] = {
     "grid":       {"Crypto"},
     "martingale": {"Crypto"},
-    "dca":        {"Crypto", "USStock", "HKStock"},
-    "trend":      {"Crypto", "USStock", "HKStock"},
+    "dca":        {"Crypto", "USStock", "HKStock", "Forex"},
+    "trend":      {"Crypto", "USStock", "HKStock", "Forex"},
 }
 
 
 # Markets we recognize as legal canonical values. Anything outside this set
 # is considered analysis/backtest-only (e.g. CNStock, HKStock, MOEX, Futures
 # generic) and may not be used for live strategies.
-LIVE_MARKET_CATEGORIES: Set[str] = {"Crypto", "USStock", "HKStock"}
+LIVE_MARKET_CATEGORIES: Set[str] = {"Crypto", "USStock", "HKStock", "Forex"}
 
 
 # ---------------------------------------------------------------------------

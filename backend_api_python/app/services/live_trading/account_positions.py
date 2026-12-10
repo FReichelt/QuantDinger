@@ -19,9 +19,12 @@ def account_position_market_type(market_type: str, exchange_id: str = "") -> str
     """Map strategy asset classes to L1 buckets without changing L3 identities."""
     market = str(market_type or "swap").strip().lower()
     exchange = str(exchange_id or "").strip().lower()
-    if exchange in {"alpaca", "forthright", "tiger", "webull", "ibkr"}:
+    if exchange in {"alpaca", "forthright", "tiger", "webull", "ibkr", "capitalcom"}:
         # Dynamic equity universes have no static instruments and persist mixed.
-        if market in {"spot", "usstock", "hkstock", "mixed"} or (exchange == "alpaca" and market == "crypto"):
+        # Capital.com CFD fills keep their "forex" asset class but share the netted spot lane.
+        if market in {"spot", "usstock", "hkstock", "mixed"} or (exchange == "alpaca" and market == "crypto") or (
+            exchange == "capitalcom" and market == "forex"
+        ):
             return "spot"
         raise ValueError("positionOwnership.snapshotUnavailable")
     if market in {"future", "futures", "perp", "perpetual"}:
@@ -361,6 +364,8 @@ def list_strategy_allocations_for_account(
           and mt in {"spot", "usstock", "hkstock"}):
         # Broker fills retain their asset class; ownership uses the spot lane.
         market_types = ["spot", "usstock", "hkstock"]
+    elif str(exchange_id).lower() == "capitalcom" and mt in {"spot", "forex"}:
+        market_types = ["spot", "forex"]
     with get_db_connection() as db:
         cur = db.cursor()
         cur.execute(

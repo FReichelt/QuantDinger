@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 
-EXCHANGE_IDS = ("binance", "okx", "gate", "bybit", "bitget", "htx", "alpaca", "ibkr", "tiger", "webull", "forthright")
+EXCHANGE_IDS = ("binance", "okx", "gate", "bybit", "bitget", "htx", "alpaca", "ibkr", "tiger", "webull", "forthright", "capitalcom")
 
 
 def _has_error_code(text: str, *codes: str) -> bool:

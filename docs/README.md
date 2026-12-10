@@ -150,6 +150,7 @@ ownership or shared state.
 - [Strategy API V2 development](trading/STRATEGY_DEV_GUIDE.md)
 - [Chart indicator development](trading/INDICATOR_DEV_GUIDE.md)
 - [Interactive Brokers](trading/IBKR_TRADING_GUIDE_EN.md)
+- [Capital.com CFDs (experimental)](trading/CAPITALCOM.md)
 - Alpaca execution-fee reconciliation: [English](trading/ALPACA_FEE_RECONCILIATION.md) / [简体中文](trading/ALPACA_FEE_RECONCILIATION_CN.md)
 - [Live-trading safety](trading/LIVE_TRADING_SAFETY.md)
 - [Public universes and point-in-time fundamentals (Chinese)](trading/PUBLIC_UNIVERSE_AND_FUNDAMENTALS_CN.md)

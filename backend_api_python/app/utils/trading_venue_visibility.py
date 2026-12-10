@@ -11,6 +11,7 @@ TRADING_VENUE_IDS = (
     "tiger",
     "webull",
     "forthright",
+    "capitalcom",
     "binance",
     "okx",
     "bybit",

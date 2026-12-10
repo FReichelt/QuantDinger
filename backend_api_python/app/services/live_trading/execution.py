@@ -123,9 +123,14 @@ def place_order_from_signal(
     cfg = exchange_config if isinstance(exchange_config, dict) else {}
     mt = normalize_order_market_type(market_type or cfg.get("market_type") or "swap")
 
-    from app.services.openapi_brokers import TigerClient, WebullClient, ForthrightClient
-    if isinstance(client, (TigerClient, WebullClient, ForthrightClient)):
-        broker_id = "forthright" if isinstance(client, ForthrightClient) else "tiger" if isinstance(client, TigerClient) else "webull"
+    from app.services.openapi_brokers import TigerClient, WebullClient, ForthrightClient, CapitalComClient
+    if isinstance(client, (TigerClient, WebullClient, ForthrightClient, CapitalComClient)):
+        broker_id = (
+            "forthright" if isinstance(client, ForthrightClient)
+            else "tiger" if isinstance(client, TigerClient)
+            else "capitalcom" if isinstance(client, CapitalComClient)
+            else "webull"
+        )
         market_category = str(
             cfg.get("market_category") or cfg.get("market_type") or market_type or "USStock"
         ).strip()

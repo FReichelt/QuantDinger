@@ -66,7 +66,8 @@ def guarded_alpaca_quantity(*, client, strategy_id, user_id, credential_id, symb
     """Return a safe submission quantity; caller must hold the account lock."""
     amount = _quantity(amount)
     whole_lot_tiger = exchange_id == "tiger" and canonical_symbol(symbol).endswith(".HK")
-    if exchange_id == "forthright" or whole_lot_tiger:
+    venue_increment = exchange_id in {"forthright", "capitalcom"} or whole_lot_tiger
+    if venue_increment:
         amount = client.normalize_strategy_quantity(symbol, amount)
     if amount <= 0:
         raise ValueError("positionOwnership.noStrategyInventory")
@@ -137,7 +138,7 @@ def guarded_alpaca_quantity(*, client, strategy_id, user_id, credential_id, symb
         )
     if quantity <= 1e-8:
         raise ValueError("positionOwnership.noStrategyInventory")
-    if exchange_id == "forthright" or whole_lot_tiger:
+    if venue_increment:
         quantity = client.normalize_strategy_quantity(symbol, quantity)
     if quantity <= 1e-8:
         raise ValueError("positionOwnership.noStrategyInventory")
@@ -190,7 +191,7 @@ def execute_guarded_alpaca_order(worker, **kwargs):
             if not reason.startswith("positionOwnership.") and not (exchange_id in {"forthright", "tiger"} and reason in {
                 "brokerAccounts.forthright.lotUnavailable", "brokerAccounts.forthright.belowBoardLot",
                 "brokerAccounts.forthright.wholeBoardLot",
-            }):
+            }) and not (exchange_id == "capitalcom" and reason == "brokerAccounts.capitalcom.belowMinDealSize"):
                 logger.exception("Broker ownership check failed: exchange=%s pending_id=%s", exchange_id, order_id)
                 reason = "positionOwnership.snapshotUnavailable"
             worker._mark_failed(order_id=order_id, error=reason)

@@ -24,6 +24,7 @@ QUICK_TRADE = "QuickTrade"
 IBKR = "IBKR"
 ALPACA = "Alpaca"
 FORTHRIGHT = "Forthright"
+CAPITALCOM = "Capital.com"
 
 ALL_TAGS = [
     {"name": HEALTH, "description": "Liveness and API metadata (Public)"},
@@ -50,4 +51,5 @@ ALL_TAGS = [
     {"name": IBKR, "description": "Interactive Brokers adapter (Internal)"},
     {"name": ALPACA, "description": "Alpaca adapter (Internal)"},
     {"name": FORTHRIGHT, "description": "Forthright adapter (Internal)"},
+    {"name": CAPITALCOM, "description": "Capital.com CFD adapter (Internal)"},
 ]

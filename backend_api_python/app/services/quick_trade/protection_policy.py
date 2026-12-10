@@ -49,7 +49,10 @@ def validate_manual_protection(body, *, exchange_id, market_type):
     if str(body.get("side") or "").strip().lower() == "sell" and values["trailing_activation_pct"] >= 1:
         raise ValueError("quickTrade.protection.invalidParameters")
     order_type = str(body.get("orderType") or body.get("order_type") or "market").lower()
-    if broker in {"alpaca", "ibkr", "tiger", "webull"}:
+    if broker == "capitalcom":
+        # Native stopLevel/profitLevel on market deals; no trailing stops via this adapter.
+        supported = str(market_type).lower() in {"forex", "spot"} and order_type == "market" and not trailing
+    elif broker in {"alpaca", "ibkr", "tiger", "webull"}:
         supported = str(market_type).lower() in (
             {"usstock"} if broker in {"alpaca", "webull"} else {"usstock", "hkstock"}
         )
