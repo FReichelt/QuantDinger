@@ -848,6 +848,19 @@ def fetch_forex_symbols() -> List[SymbolMasterRow]:
     return _unique_rows(_static_rows("Forex"))
 
 
+def fetch_cfd_symbols() -> List[SymbolMasterRow]:
+    """Seed the CFD catalog with the most traded Capital.com index CFDs."""
+    from app.markets.cfd import DEFAULT_CFD_INSTRUMENTS
+
+    return _unique_rows([
+        SymbolMasterRow(
+            "CFD", item.symbol, item.name, "capitalcom", item.currency,
+            asset_class=item.asset_class, product_type="cfd",
+        )
+        for item in DEFAULT_CFD_INSTRUMENTS
+    ])
+
+
 def fetch_futures_symbols() -> List[SymbolMasterRow]:
     """Return supported traditional futures symbols."""
     from app.services.market.dated_futures import contract_catalog_rows, preset_contracts
@@ -884,6 +897,7 @@ FETCHERS = {
     "USStock": fetch_us_stock_symbols,
     "Crypto": fetch_crypto_symbols,
     "Forex": fetch_forex_symbols,
+    "CFD": fetch_cfd_symbols,
     "Futures": fetch_futures_symbols,
     "MOEX": fetch_moex_symbols,
 }
@@ -982,6 +996,7 @@ def _default_asset_class(market: str) -> str:
     return {
         "Crypto": "crypto",
         "Forex": "forex",
+        "CFD": "cfd",
         "Futures": "futures",
     }.get(str(market or ""), "equity")
 

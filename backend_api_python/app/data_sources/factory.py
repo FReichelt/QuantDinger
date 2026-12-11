@@ -36,6 +36,9 @@ _MARKET_ALIASES: Dict[str, str] = {
     "cryptocurrency": "Crypto",
     "forex": "Forex",
     "fx": "Forex",
+    "cfd": "CFD",
+    "cfds": "CFD",
+    "capitalcom": "CFD",
     "usstock": "USStock",
     "us_stocks": "USStock",
     "usstocks": "USStock",
@@ -84,7 +87,7 @@ class DataSourceFactory:
     _noise_interval_sec = _env_positive_int("LOG_DEDUPE_INTERVAL_SEC", 60)
     
     # Markets that pass through normalize_market unchanged.
-    _CANONICAL_MARKETS = ("Crypto", "Forex", "Futures", "USStock", "CNStock", "HKStock", "MOEX")
+    _CANONICAL_MARKETS = ("Crypto", "Forex", "CFD", "Futures", "USStock", "CNStock", "HKStock", "MOEX")
 
     @classmethod
     def _log_limited(cls, level: str, key: str, message: str, *args: Any) -> None:
@@ -117,7 +120,7 @@ class DataSourceFactory:
             logger.warning(
                 "DataSourceFactory.normalize_market(): empty market category — "
                 "falling back to 'Crypto'. Caller MUST supply an explicit market "
-                "(USStock / Forex / Futures / Crypto / CNStock / HKStock / MOEX). "
+                "(USStock / Forex / CFD / Futures / Crypto / CNStock / HKStock / MOEX). "
                 "This fallback is deprecated and will become a hard error.",
                 stack_info=False,
             )
@@ -168,6 +171,8 @@ class DataSourceFactory:
             return cls.get_source("Futures")
         if key in ("forex", "fx"):
             return cls.get_source("Forex")
+        if key in ("cfd", "capitalcom"):
+            return cls.get_source("CFD")
         if key in ("usstock", "us_stocks", "stock", "stocks", "ibkr", "alpaca"):
             return cls.get_source("USStock")
         # Unknown alias — log and default to Crypto (legacy behavior). Callers
@@ -198,6 +203,9 @@ class DataSourceFactory:
         elif market == 'Forex':
             from app.data_sources.forex import ForexDataSource
             return ForexDataSource()
+        elif market == 'CFD':
+            from app.data_sources.capitalcom import CapitalComDataSource
+            return CapitalComDataSource()
         elif market == 'Futures':
             from app.data_sources.futures import FuturesDataSource
             return FuturesDataSource()

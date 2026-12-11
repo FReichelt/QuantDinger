@@ -2,21 +2,39 @@
 
 Status: **experimental, backend only.** Contract-tested against recorded API shapes, not yet accepted against a live Capital.com account. Run it on a **demo** account first.
 
-Capital.com is a pure CFD broker with a public REST API (<https://open-api.capital.com/>). This adapter lets QuantDinger strategies, bots and the broker-account API trade the **Forex** market (FX pairs, gold and silver) as CFDs, **long and short**.
+Capital.com is a pure CFD broker with a public REST API (<https://open-api.capital.com/>). This adapter lets QuantDinger strategies, bots and the broker-account API trade two markets as CFDs, **long and short**:
+
+- **Forex**: FX pairs, gold and silver.
+- **CFD**: index CFDs (`US500`, `US100`, `US30`, `DE40`, `UK100`, …) and any other Capital.com epic, with prices from Capital.com itself.
 
 ## What is supported
 
 | Area | Support |
 |---|---|
-| Market category | `Forex` (market type `spot`). Symbols come from the existing Forex catalog, e.g. `EURUSD`, `GBPJPY`, `XAUUSD`. |
+| Market categories | `Forex` (market type `spot`), symbols from the Forex catalog, e.g. `EURUSD`, `GBPJPY`, `XAUUSD`. `CFD` (market type `spot`), Capital.com epics, e.g. `CFD:US100`, `CFD:DE40`, `CFD:OIL_CRUDE`. |
 | Directions | `open_long`, `add_long`, `close_long`, `reduce_long`, `open_short`, `add_short`, `close_short`, `reduce_short`, including stop/profit/trailing close signals |
 | Order types | Market orders (`POST /positions`), verified with `GET /confirms/{dealReference}` |
 | Native protection | Optional `stopLevel` / `profitLevel` on the opening deal (opt-in, see below). No trailing stops. |
-| Bots | `trend` and `dca` on Forex |
+| Bots | `trend` and `dca` on Forex and CFD |
 | Environments | `demo` (`demo-api-capital.backend-capital.com`) and `live` (`api-capital.backend-capital.com`) |
-| Market data | Unchanged: Forex K-lines/quotes still come from Twelve Data / Tiingo / yfinance. Broker prices include spread and may differ slightly. |
+| Market data | CFD: Capital.com `GET /prices` (mid of bid/ask), see [Price data](#price-data). Forex: Twelve Data / Tiingo / yfinance, or Capital.com first when `CAPITALCOM_DATA_FOR_FOREX=true`. |
 
-Not supported yet: limit/stop working orders, index/commodity/share CFDs (they need their own market category and price source), UI forms (the QuantDinger-Vue frontend does not know this broker yet), automatic reconciliation of ambiguous submissions after a process restart.
+Not supported yet: limit/stop working orders, a 3-minute timeframe for CFD data (Capital.com has no such resolution), exchange-calendar session checks for CFDs (Capital.com rejects orders on closed markets; strategies should handle session hours themselves), automatic reconciliation of ambiguous submissions after a process restart.
+
+## Price data
+
+The `CFD` market loads candles and quotes from Capital.com, so backtests and runs see the prices the broker trades at. The data source logs in with a dedicated **system-level** login, never with a user's broker credential, so one tenant's account is not used to serve another tenant's data. A demo-account API key is enough; it is only used for `GET /prices` and `GET /markets/{epic}`.
+
+| Setting | Meaning |
+|---|---|
+| `CAPITALCOM_DATA_API_KEY` | API key for price data (required for the CFD market) |
+| `CAPITALCOM_DATA_IDENTIFIER` | Login e-mail of that Capital.com account |
+| `CAPITALCOM_DATA_PASSWORD` | The API key's custom password |
+| `CAPITALCOM_DATA_ENVIRONMENT` | `demo` (default) or `live` |
+| `CAPITALCOM_DATA_FOR_FOREX` | `true` = also load Forex K-lines from Capital.com first; Twelve Data / Tiingo / yfinance stay as fallbacks |
+| `CAPITALCOM_DATA_SYMBOL_MAP` | Optional JSON map of QuantDinger symbols to epics, e.g. `{"NAS100": "US100"}` |
+
+Set them in **Settings → Professional report data → Capital.com CFD data** or in `.env`. Candles are the mid of bid and ask, paged 1000 at a time. Supported timeframes: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Backtest ranges per timeframe are capped in `app/services/backtest_limits.py`.
 
 ## Requirements on the Capital.com account
 
@@ -67,14 +85,14 @@ All generic broker-account routes work with `capitalcom`:
 
 ## Strategies
 
-Create the strategy with market category `Forex`, market type `spot` and the Capital.com credential. Long-only, short-only and both directions are allowed. The shared broker execution path then:
+Create the strategy with market category `Forex` or `CFD`, market type `spot` and the Capital.com credential (in Strategy API V2 code: `Forex:EURUSD`, `CFD:US100`). Long-only, short-only and both directions are allowed: short entries on spot instruments are accepted for these two markets because Capital.com opens CFD shorts directly. The shared broker execution path then:
 
 1. takes the account lock and refuses to submit while another order for the same symbol is in flight;
 2. checks netted account inventory: an entry is blocked while the account holds the opposite side (`positionOwnership.oppositeInventory`); an exit is capped to what this strategy owns;
 3. rounds the size **down** to the instrument's `minSizeIncrement` and rejects sizes below `minDealSize` (`brokerAccounts.capitalcom.belowMinDealSize`);
 4. submits a market deal and confirms it; the fill price is the confirm `level`, the fill size the confirm `size`.
 
-Sizes are in Capital.com units: base-currency units for FX (`EURUSD` 1000 = 1,000 EUR), troy ounces for gold. The strategy's notional sizing does not apply CFD leverage, so positions are sized as if fully funded. Margin requirements are lower; losses are not.
+Sizes are in Capital.com units: base-currency units for FX (`EURUSD` 1000 = 1,000 EUR), troy ounces for gold, index points × contract size for index CFDs (check `minDealSize` with `GET /api/capitalcom/markets?search=US100`). The strategy's notional sizing does not apply CFD leverage, so positions are sized as if fully funded. Margin requirements are lower; losses are not.
 
 ## Failure handling
 
@@ -93,13 +111,15 @@ Commissions are reported as zero (`fee_status=actual_zero`); Capital.com earns t
 
 ## Risk note
 
-CFDs are leveraged products. Under ESMA rules retail leverage is capped (1:30 major FX, 1:20 gold), there is negative-balance protection, and most retail CFD accounts lose money. Run strategies on the demo environment for several weeks before going live, keep position limits small and monitor the worker logs.
+CFDs are leveraged products. Under ESMA rules retail leverage is capped (1:30 major FX, 1:20 gold and major indices, 1:10 other indices), there is negative-balance protection, and most retail CFD accounts lose money. Run strategies on the demo environment for several weeks before going live, keep position limits small and monitor the worker logs.
 
 ## Implementation map
 
 - `app/services/openapi_brokers/capitalcom.py`: REST client (session, rate limiting, positions, market deals, confirms, dealing rules, symbol mapping)
 - `app/services/live_trading/factory.py`: `create_capitalcom_client`
-- `app/services/broker_market_policy.py`: `capitalcom → Forex/spot`, not long-only; Forex added to live markets and `trend`/`dca` bots
+- `app/services/broker_market_policy.py`: `capitalcom → Forex/spot, CFD/spot`, not long-only; Forex and CFD in live markets and `trend`/`dca` bots; `allows_spot_short()` for both
+- `app/markets/registry.py`, `app/markets/cfd.py`: the `CFD` market module and seed instruments
+- `app/data_sources/capitalcom.py`: Capital.com price source for `CFD` (and optionally Forex)
 - `app/routes/openapi_brokers.py`: credential schema and the two Capital.com-specific routes
 - Shared execution, ownership, position sync and fill sync include `capitalcom` next to the other REST brokers
-- Tests: `tests/test_capitalcom_broker.py`
+- Tests: `tests/test_capitalcom_broker.py`, `tests/test_capitalcom_cfd_market.py`

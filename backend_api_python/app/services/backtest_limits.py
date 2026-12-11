@@ -82,6 +82,19 @@ _MARKET_LIMITS: Dict[str, Dict[str, BacktestRangePolicy]] = {
         "1D": BacktestRangePolicy(1095, "3 years", "forex daily data provider limit"),
         "1W": BacktestRangePolicy(1095, "3 years", "forex weekly data provider limit"),
     },
+    # Capital.com serves 1000 candles per request; the CFD source pages through
+    # them, but intraday history depth on the price server is limited.
+    "CFD": {
+        "1m": BacktestRangePolicy(7, "7 days", "Capital.com intraday price history limit"),
+        "3m": BacktestRangePolicy(7, "7 days", "Capital.com has no 3-minute resolution"),
+        "5m": BacktestRangePolicy(60, "60 days", "Capital.com intraday price history limit"),
+        "15m": BacktestRangePolicy(60, "60 days", "Capital.com intraday price history limit"),
+        "30m": BacktestRangePolicy(120, "120 days", "Capital.com intraday price history limit"),
+        "1H": BacktestRangePolicy(365, "1 year", "Capital.com hourly price history limit"),
+        "4H": BacktestRangePolicy(730, "2 years", "Capital.com 4H price history limit"),
+        "1D": BacktestRangePolicy(1825, "5 years", "Capital.com daily price history limit"),
+        "1W": BacktestRangePolicy(1825, "5 years", "Capital.com weekly price history limit"),
+    },
 }
 
 

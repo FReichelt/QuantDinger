@@ -7,6 +7,8 @@ security fixes. The canonical release history is available on the
 
 ## Unreleased
 
+- Added a `CFD` market for Capital.com index and commodity CFDs, with a Capital.com price-data source (`CAPITALCOM_DATA_*` settings) that can also serve Forex.
+- Fixed live short entries on Capital.com Forex strategies being rejected as spot shorts.
 - Added OpenSSF Baseline and Best Practices compliance documentation.
 - Added DCO verification for pull requests.
 - Added keyless Sigstore signing for published backend container images.

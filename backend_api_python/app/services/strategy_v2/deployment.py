@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
+from app.markets.cfd import cfd_quote_currency
 from app.services.script_source import get_script_source_service
 from app.services.live_trading.capabilities import (
     supported_crypto_exchange_ids,
@@ -501,7 +502,9 @@ class StrategyV2DeploymentService:
             raise StrategyV2ContractError("strategyV2.stockCredentialRequired")
         if market == "Forex" and exchange_id not in {"capitalcom"}:
             raise StrategyV2ContractError("strategyV2.forexCredentialRequired")
-        if market not in {"Crypto", "USStock", "HKStock", "Forex"}:
+        if market == "CFD" and exchange_id not in {"capitalcom"}:
+            raise StrategyV2ContractError("strategyV2.cfdCredentialRequired")
+        if market not in {"Crypto", "USStock", "HKStock", "Forex", "CFD"}:
             raise StrategyV2ContractError("strategyV2.liveMarketUnsupported")
         if not is_trading_venue_enabled(exchange_id):
             raise StrategyV2ContractError("strategyV2.tradingVenueDisabled")
@@ -616,6 +619,11 @@ class StrategyV2DeploymentService:
                 currencies.add("CNY")
                 continue
             symbol = str(item.get("symbol") or "").strip().upper()
+            if market == "CFD":
+                currency = cfd_quote_currency(symbol)
+                if currency:
+                    currencies.add(currency)
+                continue
             if market == "Forex":
                 pair = symbol.split(":", 1)[-1].split("@", 1)[0]
                 quote = pair.rsplit("/", 1)[1] if "/" in pair else (pair[-3:] if len(pair) == 6 else "")

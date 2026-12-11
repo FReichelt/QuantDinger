@@ -161,6 +161,51 @@ SCHEMA = {
                 'description': 'Twelve Data API key for CN/HK stock K-lines (free 800 credits/day)'
             },
             {
+                'key': 'CAPITALCOM_DATA_API_KEY',
+                'label': 'Capital.com Data API Key',
+                'type': 'password',
+                'required': False,
+                'link': 'https://open-api.capital.com/',
+                'link_text': 'settings.link.viewDocs',
+                'description': 'API key used only to load CFD prices (GET /prices) for charts, backtests and strategy runs. A demo account key is enough; it is never used to place orders.'
+            },
+            {
+                'key': 'CAPITALCOM_DATA_IDENTIFIER',
+                'label': 'Capital.com Data Login E-mail',
+                'type': 'text',
+                'default': '',
+                'required': False,
+                'description': 'Login e-mail of the Capital.com account that owns the data API key.'
+            },
+            {
+                'key': 'CAPITALCOM_DATA_PASSWORD',
+                'label': 'Capital.com Data API Key Password',
+                'type': 'password',
+                'required': False,
+                'description': 'Custom password set when the data API key was created.'
+            },
+            {
+                'key': 'CAPITALCOM_DATA_ENVIRONMENT',
+                'label': 'Capital.com Data Environment',
+                'type': 'text',
+                'default': 'demo',
+                'description': 'demo or live. Demo and live use different API keys; prices are the same.'
+            },
+            {
+                'key': 'CAPITALCOM_DATA_FOR_FOREX',
+                'label': 'Use Capital.com Prices for Forex',
+                'type': 'boolean',
+                'default': 'False',
+                'description': 'Load Forex and metal K-lines from Capital.com first, so FX backtests use the prices Capital.com trades at. Twelve Data and Tiingo remain fallbacks.'
+            },
+            {
+                'key': 'CAPITALCOM_DATA_SYMBOL_MAP',
+                'label': 'Capital.com Data Symbol Map',
+                'type': 'text',
+                'default': '',
+                'description': 'Optional JSON object mapping QuantDinger symbols to Capital.com epics, for example {"NAS100": "US100"}. XAUUSD and XAGUSD map to GOLD and SILVER by default.'
+            },
+            {
                 'key': 'CRYPTO_PUBLIC_TIMEOUT',
                 'label': 'settings.field.CRYPTO_PUBLIC_TIMEOUT',
                 'type': 'number',

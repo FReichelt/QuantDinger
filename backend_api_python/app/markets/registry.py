@@ -24,6 +24,7 @@ MARKET_ORDER = [
     "CNStock",
     "HKStock",
     "Forex",
+    "CFD",
     "Futures",
     "MOEX",
 ]
@@ -176,6 +177,25 @@ MARKET_MODULES: Dict[str, MarketModule] = {
             ),
         ],
         supports={"spot": True, "swap": False, "short": True, "session": "24/5"},
+    ),
+    "CFD": MarketModule(
+        key="CFD",
+        label="CFDs",
+        description="Index, commodity and other CFDs. Prices and live execution via Capital.com.",
+        asset_class="cfd",
+        symbol_hint="US100",
+        base_currency="USD",
+        features=["research", "backtest", "paper", "live"],
+        data_requirements=[
+            DataRequirement(
+                key="capitalcom_data",
+                label="Capital.com price data",
+                setting_keys=["CAPITALCOM_DATA_API_KEY"],
+                required=True,
+                purpose="CFD quotes and K-lines from GET /prices",
+            ),
+        ],
+        supports={"spot": True, "swap": False, "short": True, "session": "broker-hours"},
     ),
     "Futures": MarketModule(
         key="Futures",

@@ -8,6 +8,7 @@ import threading
 from dataclasses import dataclass
 from typing import Any
 
+from app.services.broker_market_policy import allows_spot_short
 from app.services.pending_orders.error_classification import exit_retry_rejection_kind
 from app.services.strategy_runtime.order_intents import OrderIntentService
 from app.services.strategy_runtime.signals import StrategySignal
@@ -491,7 +492,12 @@ class StrategyV2OrderGateway:
             raise ValueError("strategyV2.invalidOrderSize")
         if request.execution_mode not in {"signal", "live"}:
             raise ValueError("strategyV2.invalidExecutionMode")
-        if request.market_type == "spot" and request.market_category != "Futures" and "short" in request.action:
+        if (
+            request.market_type == "spot"
+            and request.market_category != "Futures"
+            and not allows_spot_short(request.market_category)
+            and "short" in request.action
+        ):
             raise ValueError("strategyV2.spotShortUnsupported")
         if request.order_type not in {"market", "limit"}:
             raise ValueError("strategyV2.orderTypeUnsupported")

@@ -39,8 +39,9 @@ def _build_broker_markets() -> Dict[str, Dict[str, Set[str]]]:
         "tiger": {"USStock": {"spot"}, "HKStock": {"spot"}},
         "webull": {"USStock": {"spot"}},
         "forthright": {"USStock": {"spot"}, "HKStock": {"spot"}},
-        # FX and metal CFDs via Capital.com (netted account, long and short).
-        "capitalcom": {"Forex": {"spot"}},
+        # FX/metal CFDs (Forex) and index/commodity CFDs (CFD) via Capital.com
+        # (netted account, long and short).
+        "capitalcom": {"Forex": {"spot"}, "CFD": {"spot"}},
     }
     for ex, capability in CRYPTO_VENUE_CAPABILITIES.items():
         matrix[ex] = {"Crypto": set(capability.market_types)}
@@ -70,15 +71,20 @@ LONG_ONLY_BROKERS: Set[str] = {"ibkr", "alpaca", "tiger", "webull"}
 BOT_TYPE_MARKETS: Dict[str, Set[str]] = {
     "grid":       {"Crypto"},
     "martingale": {"Crypto"},
-    "dca":        {"Crypto", "USStock", "HKStock", "Forex"},
-    "trend":      {"Crypto", "USStock", "HKStock", "Forex"},
+    "dca":        {"Crypto", "USStock", "HKStock", "Forex", "CFD"},
+    "trend":      {"Crypto", "USStock", "HKStock", "Forex", "CFD"},
 }
 
 
 # Markets we recognize as legal canonical values. Anything outside this set
 # is considered analysis/backtest-only (e.g. CNStock, HKStock, MOEX, Futures
 # generic) and may not be used for live strategies.
-LIVE_MARKET_CATEGORIES: Set[str] = {"Crypto", "USStock", "HKStock", "Forex"}
+LIVE_MARKET_CATEGORIES: Set[str] = {"Crypto", "USStock", "HKStock", "Forex", "CFD"}
+
+
+# Markets whose "spot" instruments are CFDs: the broker opens a short position
+# directly, without borrowing or a swap contract.
+SPOT_SHORT_MARKET_CATEGORIES: Set[str] = {"Forex", "CFD"}
 
 
 # ---------------------------------------------------------------------------
@@ -120,6 +126,11 @@ def allowed_bot_types(market_category: str) -> Set[str]:
             if market_category in markets}
 
 
+def allows_spot_short(market_category: str) -> bool:
+    """Return True when a spot instrument in this market can be sold short."""
+    return (market_category or "").strip() in SPOT_SHORT_MARKET_CATEGORIES
+
+
 def is_long_only_broker(exchange_id: str) -> bool:
     return _norm_exchange(exchange_id) in LONG_ONLY_BROKERS
 
@@ -148,7 +159,7 @@ def validate_strategy_config(
     Args:
         exchange_id: e.g. 'ibkr', 'alpaca', 'binance'. Required for live
             strategies; pass require_exchange=False for signal-mode.
-        market_category: e.g. 'Crypto', 'USStock', 'Forex'.
+        market_category: e.g. 'Crypto', 'USStock', 'Forex', 'CFD'.
         market_type: 'spot' or 'swap'. May be None for non-live strategies.
         trade_direction: 'long' / 'short' / 'both'. May be None.
         bot_type: 'grid' / 'martingale' / 'dca' / 'trend' or None.
@@ -279,4 +290,5 @@ def to_dict() -> Dict[str, object]:
             bt: sorted(mks) for bt, mks in BOT_TYPE_MARKETS.items()
         },
         "live_market_categories": sorted(LIVE_MARKET_CATEGORIES),
+        "spot_short_market_categories": sorted(SPOT_SHORT_MARKET_CATEGORIES),
     }

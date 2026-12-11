@@ -17,6 +17,7 @@ _MARKETS = {
     "hkstock": "HKStock",
     "crypto": "Crypto",
     "forex": "Forex",
+    "cfd": "CFD",
     "futures": "Futures",
     "moex": "MOEX",
 }

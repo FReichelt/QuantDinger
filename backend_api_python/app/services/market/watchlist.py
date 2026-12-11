@@ -7,7 +7,7 @@ from app.services.market.assets import AssetResolutionError, get_asset_capabilit
 from app.utils.db import get_db_connection
 
 VALID_MARKETS = frozenset({
-    "Crypto", "USStock", "CNStock", "HKStock", "Forex", "Futures", "MOEX",
+    "Crypto", "USStock", "CNStock", "HKStock", "Forex", "CFD", "Futures", "MOEX",
 })
 CN_A_SHARE_PATTERN = re.compile(r"^\d{6}$")
 

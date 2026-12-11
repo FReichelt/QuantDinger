@@ -321,9 +321,20 @@ class ForexDataSource(BaseDataSource):
     ) -> List[Dict[str, Any]]:
         """
         获取外汇K线数据
-        Priority: Twelve Data → Tiingo → yfinance
+        Priority: Capital.com (when CAPITALCOM_DATA_FOR_FOREX is on) → Twelve Data → Tiingo → yfinance
         """
         symbol = normalize_forex_pair_symbol(symbol)
+        from app.data_sources import capitalcom as capitalcom_data
+
+        if capitalcom_data.forex_enabled():
+            try:
+                bars = capitalcom_data.CapitalComDataSource().get_kline(
+                    symbol, timeframe, limit, before_time, after_time,
+                )
+                if bars:
+                    return bars
+            except Exception as e:
+                logger.debug("Capital.com forex kline failed for %s: %s", symbol, e)
         for fetcher in (
             self._get_kline_twelvedata,
             self._get_kline_tiingo,

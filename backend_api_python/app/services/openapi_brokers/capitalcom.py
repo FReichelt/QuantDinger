@@ -391,6 +391,28 @@ class CapitalComClient:
         return {"symbol": self.from_epic(epic), "bid": bid, "ask": offer, "last": last,
                 "market_status": snapshot.get("marketStatus")}
 
+    def get_prices(self, symbol: Any, *, resolution: str, max_bars: int = 1000,
+                   start: str = "", end: str = "") -> List[dict]:
+        """Return historical bid/ask candles from ``GET /prices/{epic}``.
+
+        ``start`` and ``end`` are UTC timestamps in ``YYYY-MM-DDTHH:MM:SS``
+        form. Capital.com caps one response at 1000 candles.
+        """
+        epic = self.to_epic(symbol)
+        params: Dict[str, Any] = {
+            "resolution": str(resolution or "MINUTE").strip().upper(),
+            "max": max(1, min(int(max_bars or 1000), 1000)),
+        }
+        if start:
+            params["from"] = start
+        if end:
+            params["to"] = end
+        payload = self._request("GET", f"/prices/{epic}", params=params) or {}
+        rows = payload.get("prices")
+        if not isinstance(rows, list):
+            return []
+        return [row for row in rows if isinstance(row, dict)]
+
     def search_markets(self, term: str) -> List[dict]:
         payload = self._request("GET", "/markets", params={"searchTerm": str(term or "").strip()}) or {}
         return [

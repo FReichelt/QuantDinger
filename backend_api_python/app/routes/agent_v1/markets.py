@@ -28,6 +28,7 @@ _MARKETS = [
     {"value": "HKStock",  "label": "HK Stocks"},
     {"value": "Crypto",   "label": "Crypto"},
     {"value": "Forex",    "label": "Forex"},
+    {"value": "CFD",      "label": "CFDs"},
     {"value": "Futures",  "label": "Futures"},
     {"value": "MOEX",     "label": "MOEX"},
 ]

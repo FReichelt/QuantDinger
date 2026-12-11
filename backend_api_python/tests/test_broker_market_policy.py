@@ -367,6 +367,7 @@ class TestToDictSnapshot:
             "long_only_brokers",
             "bot_type_markets",
             "live_market_categories",
+            "spot_short_market_categories",
         }
 
     def test_market_types_serialize_as_sorted_lists(self):
@@ -386,7 +387,10 @@ class TestToDictSnapshot:
         assert sorted(bot_markets["martingale"]) == ["Crypto"]
 
     def test_live_market_categories_serialized(self):
-        assert sorted(to_dict()["live_market_categories"]) == ["Crypto", "Forex", "HKStock", "USStock"]
+        assert sorted(to_dict()["live_market_categories"]) == ["CFD", "Crypto", "Forex", "HKStock", "USStock"]
+
+    def test_spot_short_market_categories_serialized(self):
+        assert to_dict()["spot_short_market_categories"] == ["CFD", "Forex"]
 
     def test_matrix_internal_consistency(self):
         # Every long-only broker must be present in BROKER_MARKETS.
